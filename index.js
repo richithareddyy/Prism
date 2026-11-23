@@ -43,6 +43,13 @@ if (SAVE_CAPTURES) fs.mkdirSync(CAPTURE_DIR, { recursive: true });
 
 const log = (...args) => console.log(`[${new Date().toLocaleTimeString()}]`, ...args);
 
+// TEMPORARY, for finding where Zoom's events stop. One JSON line per step.
+// Event names come from an unverified body, so only ones we know are printed.
+const TRACED = new Set(["meeting.rtms_started", "meeting.rtms_stopped", "endpoint.url_validation", "app_deauthorized"]);
+const tracedEvent = (body) => (TRACED.has(body?.event) ? body.event : "other");
+const shortMeeting = (id) => (typeof id === "string" ? id.slice(0, 8) : null);
+const trace = (step, fields) => console.log(JSON.stringify({ trace: step, at: new Date().toISOString(), ...fields }));
+
 // Called from our own Express route instead of rtms.onWebhookEvent(), which runs
 // its own server and would leave nowhere on the same port to serve the panel.
 function handleWebhookEvent({ event, payload }) {
@@ -94,6 +101,7 @@ function handleWebhookEvent({ event, payload }) {
   // type a handler is registered for, so handlers for audio or transcripts
   // would have Zoom send them here even though nothing uses them.
   client.onJoinConfirm((reason) => {
+    trace("rtms.join_confirm", { meeting: shortMeeting(meetingUUID), reason });
     log(`JOIN CONFIRMED (reason: ${reason}), media stream is connected`);
   });
 
@@ -103,6 +111,7 @@ function handleWebhookEvent({ event, payload }) {
   });
 
   client.onMediaConnectionInterrupted(() => {
+    trace("rtms.interrupted", { meeting: shortMeeting(meetingUUID) });
     log(`Media connection interrupted for stream ${streamId}`);
   });
 
@@ -133,6 +142,7 @@ function handleWebhookEvent({ event, payload }) {
     captureFile?.write(data);
     frames.push(data);
 
+    if (deskFrames === 1) trace("rtms.first_frame", { meeting: shortMeeting(meetingUUID), bytes: size });
     if (deskFrames === 1 || deskFrames % 25 === 0) {
       const kb = (deskBytes / 1024).toFixed(0);
       log(`DESKSHARE frame #${deskFrames}, ${size} bytes (${kb} KB total)`);
@@ -147,6 +157,7 @@ function handleWebhookEvent({ event, payload }) {
   });
 
   client.onLeave((reason) => {
+    trace("rtms.leave", { meeting: shortMeeting(meetingUUID), reason, frames: deskFrames });
     log(`LEFT MEETING (reason: ${reason})`);
     if (captureFile) {
       captureFile.end();
@@ -157,9 +168,11 @@ function handleWebhookEvent({ event, payload }) {
   });
 
   try {
-    client.join(payload);
+    const joined = client.join(payload);
+    trace("rtms.join", { meeting: shortMeeting(meetingUUID), returned: joined === true });
     log(`Joining stream ${streamId}...`);
   } catch (err) {
+    trace("rtms.join", { meeting: shortMeeting(meetingUUID), returned: "threw" });
     log(`Could not join stream ${streamId}: ${err.message}`);
     endStream(streamId, "join failed");
   }
@@ -276,6 +289,16 @@ async function answerRequest({ meetingUUID, mode, question, previous, colorSafe 
 // Hosts assign PORT; ZM_RTMS_PORT still wins for existing local setups.
 const PORT = Number(process.env.ZM_RTMS_PORT || process.env.PORT) || 8080;
 const app = express();
+
+app.use((req, res, next) => {
+  if (req.method === "POST") {
+    trace("webhook.entry", {
+      path: req.path === "/" || req.path === "/zoom/deauthorized" ? req.path : "other",
+      signed: Boolean(req.get("x-zm-signature")),
+    });
+  }
+  next();
+});
 
 // The raw body is kept because Zoom signs the exact bytes it sends.
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
@@ -414,10 +437,14 @@ app.post("/", (req, res) => {
   const signature = req.get("x-zm-signature");
 
   if (!signedByZoom(timestamp, signature, req.rawBody)) {
+    trace("webhook.signature", { event: tracedEvent(body), ok: false, why: whyUnsigned(timestamp, signature, req.rawBody) });
     log(`Rejected a POST because ${whyUnsigned(timestamp, signature, req.rawBody)}`);
     res.status(401).json({ error: "invalid signature" });
     return;
   }
+  trace("webhook.signature", {
+    event: tracedEvent(body), ok: true, meeting: shortMeeting(body?.payload?.meeting_uuid),
+  });
   seen.webhook = new Date().toISOString();
 
   if (!body || typeof body.event !== "string") {
