@@ -9,6 +9,7 @@ import os from "os";
 import path from "path";
 
 const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 
 // Removes files in `dir` matching `match` that were last written more than
 // `maxAgeMs` ago. A missing folder, or a file that vanishes or can't be
@@ -38,19 +39,28 @@ export function hoursFrom(value, fallback) {
   return value !== undefined && value !== "" && Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-// The sweep the server runs at startup and then every `everyMs`.
-export function startRetention({ captureDir, snapshotDir, captureHours, snapshotHours, log, everyMs = HOUR }) {
-  const run = () => {
-    const gone = [
-      ...sweep(captureDir, { maxAgeMs: captureHours * HOUR, match: (n) => n.endsWith(".h264") }),
-      ...sweep(snapshotDir, { maxAgeMs: snapshotHours * HOUR, match: (n) => /\.(jpe?g|png)$/i.test(n) }),
-      // A decode takes well under a second, so ten minutes is never one in progress.
-      ...sweep(os.tmpdir(), { maxAgeMs: 10 * 60 * 1000, match: (n) => /^(prism|zoomlens)-.*\.(jpe?g|png)$/.test(n) }),
-    ];
+// The sweeps the server runs at startup and then on a timer. Saved files are
+// counted in hours. A decode left by a crash should be gone within ten minutes:
+// at most five until it is old enough (a decode takes well under a second, so
+// that is never one in progress) and five more until the next look.
+export function startRetention({
+  captureDir, snapshotDir, captureHours, snapshotHours, log,
+  everyMs = HOUR, tempDir = os.tmpdir(), tempEveryMs = 5 * MINUTE, tempMaxAgeMs = 5 * MINUTE,
+}) {
+  const report = (gone) => {
     if (gone.length) log(`RETENTION deleted ${gone.length} old file(s) of screen content`);
   };
+  const saved = () => report([
+    ...sweep(captureDir, { maxAgeMs: captureHours * HOUR, match: (n) => n.endsWith(".h264") }),
+    ...sweep(snapshotDir, { maxAgeMs: snapshotHours * HOUR, match: (n) => /\.(jpe?g|png)$/i.test(n) }),
+  ]);
+  const temp = () => report(
+    sweep(tempDir, { maxAgeMs: tempMaxAgeMs, match: (n) => /^(prism|zoomlens)-.*\.(jpe?g|png)$/.test(n) })
+  );
+
+  const run = () => { saved(); temp(); };
   run();
-  const timer = setInterval(run, everyMs);
-  timer.unref();
-  return { run, stop: () => clearInterval(timer) };
+  const timers = [setInterval(saved, everyMs), setInterval(temp, tempEveryMs)];
+  timers.forEach((t) => t.unref());
+  return { run, stop: () => timers.forEach((t) => clearInterval(t)) };
 }

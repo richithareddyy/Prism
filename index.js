@@ -43,6 +43,13 @@ if (SAVE_CAPTURES) fs.mkdirSync(CAPTURE_DIR, { recursive: true });
 
 const log = (...args) => console.log(`[${new Date().toLocaleTimeString()}]`, ...args);
 
+// Enough to follow one stream through the log without recording which it was.
+const shortId = (id) => (id ? `${String(id).slice(0, 8)}...` : "unknown");
+
+// The SDK's log prints full meeting IDs, in its error lines too, so a lower
+// level isn't enough. What it would report about joining is logged here instead.
+if (process.env.ZM_RTMS_LOG_ENABLED !== "true") rtms.configureLogger({ enabled: false });
+
 // TEMPORARY, for finding where Zoom's events stop. One JSON line per step.
 // Event names come from an unverified body, so only ones we know are printed.
 const TRACED = new Set(["meeting.rtms_started", "meeting.rtms_stopped", "endpoint.url_validation", "app_deauthorized"]);
@@ -64,7 +71,7 @@ function handleWebhookEvent({ event, payload }) {
     }
     const client = clients.get(streamId);
     if (!client) {
-      log(`Received meeting.rtms_stopped for unknown stream ${streamId}`);
+      log(`Received meeting.rtms_stopped for unknown stream ${shortId(streamId)}`);
       return;
     }
     endStream(streamId, "Zoom stopped the stream");
@@ -80,11 +87,11 @@ function handleWebhookEvent({ event, payload }) {
   // Zoom resends an event it thinks went unanswered; a second client for the
   // same stream would double every frame.
   if (clients.has(streamId)) {
-    log(`Ignoring a repeated meeting.rtms_started for stream ${streamId}`);
+    log(`Ignoring a repeated meeting.rtms_started for stream ${shortId(streamId)}`);
     return;
   }
 
-  log(`RTMS STARTED for meeting ${String(payload?.meeting_uuid).slice(0, 12)}..., stream ${streamId}`);
+  log(`RTMS STARTED for meeting ${String(payload?.meeting_uuid).slice(0, 12)}..., stream ${shortId(streamId)}`);
 
   const meetingUUID = payload?.meeting_uuid ?? null;
   if (meetingUUID) {
@@ -112,7 +119,7 @@ function handleWebhookEvent({ event, payload }) {
 
   client.onMediaConnectionInterrupted(() => {
     trace("rtms.interrupted", { meeting: shortMeeting(meetingUUID) });
-    log(`Media connection interrupted for stream ${streamId}`);
+    log(`Media connection interrupted for stream ${shortId(streamId)}`);
   });
 
   // Answers only need a still of the screen, so 5 fps is plenty.
@@ -153,7 +160,7 @@ function handleWebhookEvent({ event, payload }) {
   // answering from it would describe something nobody is showing.
   client.onSharingEvent((what) => {
     if (what === "stop") frames.reset();
-    log(`Screen sharing ${what === "stop" ? "stopped" : "started"} in stream ${streamId}`);
+    log(`Screen sharing ${what === "stop" ? "stopped" : "started"} in stream ${shortId(streamId)}`);
   });
 
   client.onLeave((reason) => {
@@ -170,10 +177,10 @@ function handleWebhookEvent({ event, payload }) {
   try {
     const joined = client.join(payload);
     trace("rtms.join", { meeting: shortMeeting(meetingUUID), returned: joined === true });
-    log(`Joining stream ${streamId}...`);
+    log(joined ? `Joining stream ${shortId(streamId)}` : `Zoom's SDK refused to join stream ${shortId(streamId)}`);
   } catch (err) {
     trace("rtms.join", { meeting: shortMeeting(meetingUUID), returned: "threw" });
-    log(`Could not join stream ${streamId}: ${err.message}`);
+    log(`Could not join stream ${shortId(streamId)}: ${err.message}`);
     endStream(streamId, "join failed");
   }
 }
@@ -189,7 +196,7 @@ function endStream(streamId, why) {
     frameBuffers.delete(meetingUUID);
     relay?.notifyStreamState(meetingUUID, false);
   }
-  log(`Stream ${streamId} ended (${why})`);
+  log(`Stream ${shortId(streamId)} ended (${why})`);
 }
 
 // --- Answering a request -------------------------------------------------
@@ -490,6 +497,14 @@ app.post("/zoom/deauthorized", (req, res) => {
   }
   const n = typeof userId === "string" ? tickets.revokeUser(userId) : 0;
   log(`DEAUTHORIZED: someone removed Prism; ${n} ticket(s) revoked, no stored data to delete`);
+});
+
+// Express would print part of a body it couldn't read, and send the caller a stack trace.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  log(`Rejected a ${req.method} with ${status} (${err.type ?? err.name})`);
+  res.status(status).json({ error: status === 500 ? "server error" : "bad request" });
 });
 
 // The WebSocket relay shares the port, so the panel connects back to the same address.

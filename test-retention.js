@@ -5,6 +5,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { mock } from "node:test";
 import { sweep, hoursFrom, startRetention } from "./retention.js";
 
 const results = [];
@@ -73,6 +74,41 @@ check("Hours are read from the environment",
   check("At startup, old recordings, snapshots and stray decode images are deleted",
         !fs.readdirSync(captures).length && !fs.readdirSync(snapshots).length && !fs.existsSync(stray),
         lines.join(" | "));
+}
+
+// 6. The timing the privacy policy promises, on a fake clock. The files are in
+//    their own folder, so a server running on this machine isn't swept too.
+{
+  const MIN = 60 * 1000;
+  const start = Date.now();
+  const temp = path.join(root, "temp");
+  const captures = path.join(root, "timed-captures");
+  const writtenAt = (dir, name, at) => {
+    const file = write(dir, name, 0);
+    fs.utimesSync(file, new Date(at), new Date(at));
+    return file;
+  };
+  const left = writtenAt(temp, "prism-1-1.jpg", start - 4.9 * MIN);   // just too new for the sweep at startup
+  const inProgress = writtenAt(temp, "prism-1-2.jpg", start - 1000);
+  const recording = writtenAt(captures, "deskshare-2.h264", start - 24 * HOUR + 2 * MIN);
+
+  mock.timers.enable({ apis: ["setInterval", "Date"], now: start });
+  const r = startRetention({
+    captureDir: captures, snapshotDir: path.join(root, "none"), captureHours: 24, snapshotHours: 24,
+    tempDir: temp, log: () => {},
+  });
+  check("An image still being decoded is not swept", fs.existsSync(inProgress));
+  mock.timers.tick(5 * MIN + 1);
+  check("An image left by a crash is gone within ten minutes of being written",
+        !fs.existsSync(left), "oldest it could get here: 9.9 minutes");
+  check("Recordings are still only checked every hour", fs.existsSync(recording));
+  mock.timers.tick(HOUR);
+  check("And are deleted then", !fs.existsSync(recording));
+  r.stop();
+  const after = writtenAt(temp, "prism-1-3.jpg", start);
+  mock.timers.tick(HOUR);
+  check("Nothing is swept once it is stopped", fs.existsSync(after));
+  mock.timers.reset();
 }
 
 fs.rmSync(root, { recursive: true, force: true });
