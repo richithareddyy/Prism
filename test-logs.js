@@ -70,7 +70,7 @@ await post(event("meeting.rtms_started", { again: 1 }));                       /
 await post(event("meeting.rtms_started", { rtms_stream_id: STREAM + "-2", server_urls: undefined }));   // can't be joined
 await post(event("meeting.rtms_stopped", { rtms_stream_id: STREAM + "-3" }));  // never started
 await post(event("meeting.rtms_stopped"));
-const bad = await post('not json, "BODY-CANARY"', { signed: false });
+const bad = await post("BODY-CANARY", { signed: false });
 const badText = await bad.text();
 await wait(1500);
 
