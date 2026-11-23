@@ -53,6 +53,8 @@ lib/linux-x64/*
 !retention.js
 !test-retention.js
 !test-host.js
+!scopes.js
+!test-scopes.js
 !public/*.js
 !site/*.js
 

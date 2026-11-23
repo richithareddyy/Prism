@@ -5,6 +5,7 @@
 // The access token is saved to .tokens.json and used by start-rtms.js.
 
 import fs from "fs";
+import { warnIfEventsWontArrive } from "./scopes.js";
 
 const CLIENT_ID = process.env.ZM_RTMS_CLIENT;
 const CLIENT_SECRET = process.env.ZM_RTMS_SECRET;
@@ -63,6 +64,7 @@ fs.writeFileSync(
 
 console.log("\nSUCCESS. Access token saved to .tokens.json");
 console.log(`   Scopes granted: ${data.scope}`);
+warnIfEventsWontArrive(data.scope);
 console.log(`   Expires in: ${data.expires_in} seconds (about 1 hour)`);
 console.log("\nNext: start a Zoom meeting, then run:");
 console.log("   node --env-file=.env start-rtms.js <meetingId>");

@@ -7,6 +7,7 @@
 // anything is printed; losing the new one means re-authorising in the browser.
 
 import fs from "fs";
+import { warnIfEventsWontArrive } from "./scopes.js";
 
 const TOKEN_FILE = ".tokens.json";
 
@@ -61,6 +62,7 @@ fs.writeFileSync(
 
 console.log("\nSUCCESS. New access token saved.");
 console.log(`   Scopes: ${data.scope}`);
+warnIfEventsWontArrive(data.scope);
 console.log(`   Valid for: ${Math.round(data.expires_in / 60)} minutes`);
 console.log("\nNow run:");
 console.log("   node --env-file=.env start-rtms.js <meetingId>");
