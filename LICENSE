@@ -24,3 +24,5 @@ SOFTWARE.
 
 Portions of this software are derived from Zoom's rtms-quickstart-js sample,
 published under the MIT License.
+
+Portions derived from rtms-quickstart-js by Zoom Communications, Inc., published under the MIT License per its package.json.
