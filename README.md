@@ -40,7 +40,7 @@ cp .env.example .env
 
 Set the Zoom credentials, webhook secret, and API key in `.env`, check that your account can use the model named there, then run `npm start`. The server defaults to port 8080. Zoom needs a stable HTTPS address; [deployment instructions](docs/deploy.md) cover that setup. `/healthz` shows when Zoom last reached the server since it started.
 
-`npm test` checks panel identity and webhook signatures, session isolation, host controls, rate limits, accessibility triggers, and retention. It doesn't call the model or measure answer accuracy, and answers can misread a screen.
+`npm test` checks panel identity and webhook signatures, session isolation, host controls, rate limits, accessibility triggers, retention, what the server logs, and the warning about missing Zoom permissions. It doesn't call the model or measure answer accuracy, and answers can misread a screen.
 
 [Full guide](GUIDE.md) · [Live meeting checklist](docs/live-test.md) · [Panel protocol](docs/protocol.md) · [Marketplace notes](docs/marketplace.md)
 
