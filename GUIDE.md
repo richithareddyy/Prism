@@ -7,12 +7,12 @@ The idea is to help someone catch up with a slide, chart, or piece of code witho
 ## From a screen share to an answer
 
 ```text
-Zoom RTMS → H.264 buffer → FFmpeg → JPEG → Anthropic vision API
+Zoom RTMS → H.264 buffer → FFmpeg → JPEG → Claude vision model (ASU CreateAI or Anthropic)
                                                ↓
 Zoom panel ← session-scoped WebSocket reply ← answer.js
 ```
 
-The backend uses Node.js, Express, the Zoom RTMS SDK, `ws`, `ffmpeg-static`, and the Anthropic SDK. The panel uses the Zoom Apps SDK and plain JavaScript.
+The backend uses Node.js, Express, the Zoom RTMS SDK, `ws`, `ffmpeg-static`, and ASU CreateAI or the Anthropic SDK. The panel uses the Zoom Apps SDK and plain JavaScript.
 
 - [`framebuffer.js`](framebuffer.js) retains H.264 parameter sets and video since a keyframe, because an arbitrary video chunk cannot be decoded as a standalone image.
 - [`decode.js`](decode.js) decodes the buffered clip on demand and reads its last JPEG frame. Temporary decoding files are removed afterward.
@@ -34,7 +34,7 @@ Neither mode has been tried with the people it is for yet. [`docs/accessibility.
 
 ## Run locally
 
-Requires Node.js 22.9+, a Zoom Marketplace app configured for the panel and RTMS events, and an Anthropic API key.
+Requires Node.js 22.9+, a Zoom Marketplace app configured for the panel and RTMS events, and an ASU CreateAI token or an Anthropic API key.
 
 ```bash
 git clone https://github.com/richithareddyy/Prism.git
@@ -43,7 +43,7 @@ npm ci
 cp .env.example .env
 ```
 
-Set `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_SECRET_TOKEN`, `ANTHROPIC_API_KEY`, and `VISION_MODEL`. The selected model must be available to your account and support the request options in `answer.js`; the example model name is configuration, not an availability check.
+Set `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_SECRET_TOKEN`, `VISION_MODEL`, and either `CREATEAI_API_KEY` or `ANTHROPIC_API_KEY`. With a CreateAI token, `VISION_MODEL` is a CreateAI name such as `aws/claude4_sonnet`. The selected model must be available to your account; the example model name is configuration, not an availability check.
 
 ```bash
 npm start

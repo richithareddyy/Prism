@@ -66,4 +66,4 @@ The common cases:
   `startRTMS` isn't in the app's Zoom App SDK APIs.
 - **Step 2, Ready but no Host section:** only the host who started Prism
   gets the switch. If the second account started it, that's expected.
-- **Step 5, "Couldn't answer":** check `ANTHROPIC_API_KEY` and `VISION_MODEL`.
+- **Step 5, "Couldn't answer":** check `CREATEAI_API_KEY` (or `ANTHROPIC_API_KEY`) and `VISION_MODEL`; the server log says which provider it used.
