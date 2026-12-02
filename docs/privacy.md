@@ -30,13 +30,13 @@ It is discussed in its own section below.
 | Data | Where it comes from | Where it goes | Kept |
 |---|---|---|---|
 | Screen share video | Zoom RTMS, as H.264 | Memory. Also `captures/` on disk, only with `ZOOM_LENS_SAVE_CAPTURES=1` | Memory holds only since the last keyframe, and is dropped when sharing stops or the stream ends. A saved file is deleted after `ZOOM_LENS_CAPTURE_HOURS`, 24 by default. |
-| Still images of the screen | Decoded from that video | Sent to the Anthropic API to produce an answer | Memory, plus a temporary file during decoding that is deleted afterwards; one left by a crash is swept within ten minutes. `snapshot.js` and `describe.js`, run by hand, write to `snapshots/`, deleted after `ZOOM_LENS_SNAPSHOT_HOURS`, 24 by default. |
+| Still images of the screen | Decoded from that video | Sent to the model provider to produce an answer | Memory, plus a temporary file during decoding that is deleted afterwards; one left by a crash is swept within ten minutes. `snapshot.js` and `describe.js`, run by hand, write to `snapshots/`, deleted after `ZOOM_LENS_SNAPSHOT_HOURS`, 24 by default. |
 | Screen fingerprints | A 64x36 greyscale reduction of a still, made every 2 seconds while someone has screen changes read out | Backend memory only | Until the next one replaces it |
-| Color analysis | The colors found in a still and where they are, made while someone has Color Assist on | Sent to the Anthropic API as text with that participant's requests | Not stored beyond the request |
+| Color analysis | The colors found in a still and where they are, made while someone has Color Assist on | Sent to the model provider as text with that participant's requests | Not stored beyond the request |
 | The Color Assist setting | The panel | The Zoom client's local storage on that device | Until changed |
 | Meeting identifier and Zoom user ID | Zoom's encrypted app context, sent with each panel load | Backend memory only, behind a random ticket | Up to 12 hours, or until the server restarts |
-| The participant's typed question | The panel | Sent to the Anthropic API with the image | Not stored, and not logged; the log records its length only |
-| The generated answer | Anthropic API | The one participant who asked | The participant's last answer is kept in backend memory for 30 minutes, keyed to their verified Zoom identity, so a reopened panel can follow up on it; it is given back only to them |
+| The participant's typed question | The panel | Sent to the model provider with the image | Not stored, and not logged; the log records its length only |
+| The generated answer | Model provider | The one participant who asked | The participant's last answer is kept in backend memory for 30 minutes, keyed to their verified Zoom identity, so a reopened panel can follow up on it; it is given back only to them |
 
 The RTMS SDK writes its own log only if a `logs` folder exists, and none is
 created, so it leaves nothing on disk.
@@ -134,12 +134,14 @@ Zoom's context names the breakout room, which may not match the meeting the
 screen share is captured from; this has not been tested.
 
 **Screen content leaves the machine.** Images of the shared screen are sent to
-the Anthropic API to be interpreted. Whatever was on the presenter's screen,
+the model provider to be interpreted: ASU CreateAI, which passes them to an
+Anthropic Claude model, or Anthropic directly when the server has only an
+Anthropic key. Whatever was on the presenter's screen,
 including anything they did not intend to share, is transmitted to a third
 party. There is no filtering or redaction of any kind before sending.
 
 **Reading out screen changes and Color Assist send more of the screen.** While
-a participant has changes read out, a still is sent to the Anthropic API each
+a participant has changes read out, a still is sent to the model provider each
 time the screen changes, up to one every 10 seconds, rather than only when they
 ask. Color Assist sends one only when a changed screen contains colors that
 could be confused. The answers still go only to that participant.
@@ -175,8 +177,9 @@ project uses the application.
   `render.yaml` and `docs/deploy.md` move it to a hosted server; anyone with
   either address can reach the panel and open a connection, though not make a
   request without a ticket.
-- The model provider API key belongs to an individual rather than an
-  organisation. Cost per request is roughly one to three cents.
+- The CreateAI project, and so its token and monthly budget, belongs to the
+  developer's ASU account rather than to a team. CreateAI's documentation
+  doesn't say how long it keeps requests; that needs asking before launch.
 - Saving captured screen video (`ZOOM_LENS_SAVE_CAPTURES=1`) exists so decoding
   and change detection can be tested against a real recording. It is off by
   default and should stay off in any real meeting.

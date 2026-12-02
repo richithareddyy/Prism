@@ -21,7 +21,7 @@
   <main class="doc wrap">
     <p class="eyebrow">Privacy Policy</p>
     <h1>What Prism does with meeting content</h1>
-    <p class="doc-meta">Last updated November 9, 2026</p>
+    <p class="doc-meta">Last updated December 2, 2026</p>
 
     <p>Prism is a Zoom app that lets a meeting participant ask an AI about the screen someone is sharing, and shows the answer only to them. It is a student project in development, built by Richitha Rekula during the Next Lab Zoom Fellowship at Arizona State University. It is not a product of Zoom or of Arizona State University. Prism was called ZoomLens until November 2026.</p>
     <p>This policy covers the Prism app inside Zoom and this website. It describes what the software actually does; where something depends on how the app is set up in Zoom, it says so.</p>
@@ -30,7 +30,7 @@
     <ul>
       <li>Prism only uses the <b>screen share</b> of a meeting. It doesn't receive the meeting's audio, participants' cameras, chat or transcripts.</li>
       <li>The screen share is held <b>in memory, for seconds</b>, so a picture of the current screen is ready when you ask. Nothing about the meeting is kept on disk.</li>
-      <li>When you ask a question, a picture of the shared screen and your question are sent to <b>Anthropic</b>, the AI provider, to produce the answer.</li>
+      <li>When you ask a question, a picture of the shared screen and your question are sent to <b>ASU CreateAI</b>, Arizona State University's AI platform, which has an Anthropic Claude model produce the answer.</li>
       <li>Your questions and answers are shown <b>only to you</b>. They are not saved, and your questions are not written to logs.</li>
     </ul>
 
@@ -64,7 +64,7 @@
     <h2>Who else is involved</h2>
     <ul>
       <li><b>Zoom</b> provides the screen share, and tells Prism who is asking through its encrypted app context. Zoom's own privacy statement covers what Zoom does.</li>
-      <li><b>Anthropic</b> receives the still image of the shared screen, your question, the previous answer for a follow-up, and with Color Assist a short description of the colors on screen, and returns the answer. The image is not filtered or redacted first, so whatever is on the shared screen is sent. With Announce changes on, a still is also sent when the screen changes, at most once every 10 seconds; with Color Assist on, only when its check finds colors that could be confused. Anthropic handles this data under its commercial terms and privacy policy.</li>
+      <li><b>ASU CreateAI</b> receives the still image of the shared screen, your question, the previous answer for a follow-up, and with Color Assist a short description of the colors on screen, passes them to an Anthropic Claude model, and returns the answer. The image is not filtered or redacted first, so whatever is on the shared screen is sent. With Announce changes on, a still is also sent when the screen changes, at most once every 10 seconds; with Color Assist on, only when its check finds colors that could be confused.</li>
       <li><b>The hosting provider</b> runs the Prism server and keeps its operational logs.</li>
       <li><b>Vercel</b> hosts this website. The website uses no cookies, analytics or trackers, and loads nothing from other companies. Its interactive demo runs entirely in your browser and calls no AI.</li>
     </ul>

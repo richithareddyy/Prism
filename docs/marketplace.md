@@ -36,7 +36,7 @@ with color vision deficiencies.
 
 Prism uses only the meeting's screen share and keeps the last few seconds of
 it in memory. Pictures of the shared screen and your questions are sent to
-Anthropic's AI to produce answers. Prism is an independent student project; it
+ASU CreateAI, Arizona State University's AI platform, to produce answers. Prism is an independent student project; it
 isn't made or endorsed by Zoom.
 
 **URLs.**
