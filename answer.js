@@ -1,9 +1,9 @@
 // Turns an image of the shared screen into an answer. Describe and Explain
 // differ only in their prompts. describe.js reuses these from the command line.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { complete } from "./model.js";
 
-const MODEL = process.env.VISION_MODEL;
+export { explainFailure } from "./model.js";
 
 export const PROMPTS = {
   describe: `You are helping someone who is watching a screen share in a Zoom meeting and wants to know what is currently on screen.
@@ -76,87 +76,34 @@ The image may be a photograph of an entire computer display rather than the shar
 
 None of that is the shared content. Ignore all of it, and never mention the Prism panel, its controls, or its own previous answer. Describe only what is being presented.`;
 
-const client = new Anthropic();
-
 // previous is the last answer on this session; followup needs it for scope.
 // colors is the pixel analysis from colors.js, when Color Assist is on.
 export async function produceAnswer({ jpeg, mode, question, previous, colorSafe = false, colors = null }) {
-  if (!MODEL) throw new Error("VISION_MODEL is not set in .env");
   if (!PROMPTS[mode]) throw new Error(`Unknown mode: ${mode}`);
   if (mode === "followup" && !previous) {
     throw new Error("Ask for a description or an explanation first, then follow up on it.");
   }
 
-  const started = Date.now();
-
-  const content = [
-    {
-      type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") },
-    },
-  ];
-
-  if (colors) content.push({ type: "text", text: colors });
+  const texts = colors ? [colors] : [];
 
   if (mode === "followup") {
-    content.push({
-      type: "text",
-      text: `Your previous answer about this screen:\n\n${previous}\n\nFollow-up question: ${question}`,
-    });
+    texts.push(`Your previous answer about this screen:\n\n${previous}\n\nFollow-up question: ${question}`);
   } else if (mode === "changed") {
-    content.push({
-      type: "text",
-      text: previous
-        ? `Your previous description:\n\n${previous}\n\nWhat is different now?`
-        : "Describe what is on screen.",
-    });
+    texts.push(previous ? `Your previous description:\n\n${previous}\n\nWhat is different now?` : "Describe what is on screen.");
   } else if (mode === "colorcheck") {
-    content.push({
-      type: "text",
-      text: previous ? `Your previous note:\n\n${previous}\n\nCheck this screen.` : "Check this screen.",
-    });
+    texts.push(previous ? `Your previous note:\n\n${previous}\n\nCheck this screen.` : "Check this screen.");
   } else if (mode === "colors") {
-    content.push({ type: "text", text: "What do the colors mean?" });
+    texts.push("What do the colors mean?");
   } else if (mode === "ask") {
-    content.push({ type: "text", text: question });
+    texts.push(question);
   } else {
-    content.push({ type: "text", text: mode === "explain" ? "Explain this." : "Describe this." });
+    texts.push(mode === "explain" ? "Explain this." : "Describe this.");
   }
 
-  const response = await client.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
+  return complete({
     system: PROMPTS[mode] + SPOKEN + (colorSafe || mode.startsWith("color") ? COLOR_SAFE : "") + IGNORE_OWN_INTERFACE,
-    thinking: { type: "adaptive" },
-    output_config: { effort: EFFORT[mode] },
-    messages: [{ role: "user", content }],
+    image: { data: jpeg, type: "image/jpeg" },
+    texts,
+    effort: EFFORT[mode],
   });
-
-  if (response.stop_reason === "refusal") {
-    throw new Error("The model declined to answer about this screen.");
-  }
-
-  const text = response.content
-    .filter((b) => b.type === "text")
-    .map((b) => b.text)
-    .join("\n")
-    .trim();
-
-  if (!text) throw new Error("The model returned nothing.");
-
-  return { text, ms: Date.now() - started, usage: response.usage };
-}
-
-// SDK errors in words a participant can act on.
-export function explainFailure(error) {
-  if (error instanceof Anthropic.AuthenticationError) {
-    return "The AI service rejected our credentials. Check ANTHROPIC_API_KEY.";
-  }
-  if (error instanceof Anthropic.RateLimitError) {
-    return "Too many requests to the AI service just now. Try again in a moment.";
-  }
-  if (error instanceof Anthropic.APIError) {
-    return `The AI service returned an error (${error.status}). Try again.`;
-  }
-  return error.message;
 }

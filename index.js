@@ -9,6 +9,7 @@ import { createRelay } from "./relay.js";
 import { createFrameBuffer } from "./framebuffer.js";
 import { decodeToJpeg } from "./decode.js";
 import { produceAnswer, explainFailure } from "./answer.js";
+import { provider } from "./model.js";
 import { captureLocalScreen } from "./screen.js";
 import { createWatcher, NO_CHANGE } from "./watch.js";
 import { analyzeColors, summarize } from "./colors.js";
@@ -574,8 +575,9 @@ startRetention({
 });
 
 // Names only, never values, so the log can be shared when something is wrong.
-const missing = ["ZM_RTMS_CLIENT", "ZM_RTMS_SECRET", "ZM_RTMS_SECRET_TOKEN", "ANTHROPIC_API_KEY"]
+const missing = ["ZM_RTMS_CLIENT", "ZM_RTMS_SECRET", "ZM_RTMS_SECRET_TOKEN", "VISION_MODEL"]
   .filter((name) => !process.env[name]);
+if (!process.env.CREATEAI_API_KEY && !process.env.ANTHROPIC_API_KEY) missing.push("CREATEAI_API_KEY or ANTHROPIC_API_KEY");
 
 server.listen(PORT, () => {
   log(`Prism is up on port ${PORT}`);
@@ -583,6 +585,7 @@ server.listen(PORT, () => {
   log(`   webhook POST /`);
   log(`   relay   WS   /ws`);
   log(`   health  GET  /healthz`);
+  log(`Answers come from ${process.env.VISION_MODEL || "no model"} via ${provider === "createai" ? "ASU CreateAI" : "Anthropic"}`);
   if (missing.length) log(`WARNING: not set: ${missing.join(", ")}. Zoom and answers won't work until they are.`);
   const testing = [
     ALLOW_LOCAL_SCREEN && "reading this machine's display",

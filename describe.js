@@ -6,12 +6,13 @@
 //   node describe.js followup "why two axes?"     # ask about the last answer
 //   node describe.js describe snapshots/x.jpg     # a specific image
 //
-// Requires ANTHROPIC_API_KEY in the environment (or a .env entry).
+// Needs VISION_MODEL and CREATEAI_API_KEY or ANTHROPIC_API_KEY, from the
+// environment or with: node --env-file=.env describe.js
 
 import fs from "fs";
 import path from "path";
-import Anthropic from "@anthropic-ai/sdk";
 import { PROMPTS, EFFORT } from "./answer.js";
+import { complete, explainFailure, provider } from "./model.js";
 
 const SNAPSHOT_DIR = "snapshots";
 const MEMORY_FILE = ".last-answer.json";
@@ -68,13 +69,7 @@ if (!imagePath || !fs.existsSync(imagePath)) {
 }
 
 const mediaType = /\.png$/i.test(imagePath) ? "image/png" : "image/jpeg";
-const imageData = fs.readFileSync(imagePath).toString("base64");
-
-const client = new Anthropic();
-
-const content = [
-  { type: "image", source: { type: "base64", media_type: mediaType, data: imageData } },
-];
+const texts = [];
 
 if (mode === "followup") {
   let previous = "";
@@ -86,63 +81,38 @@ if (mode === "followup") {
     console.error("   Run `node describe.js` or `node describe.js explain` first.");
     process.exit(1);
   }
-  content.push({
-    type: "text",
-    text: `Your previous answer about this screen:\n\n${previous}\n\nFollow-up question: ${question}`,
-  });
+  texts.push(`Your previous answer about this screen:\n\n${previous}\n\nFollow-up question: ${question}`);
 } else {
-  content.push({ type: "text", text: mode === "explain" ? "Explain this." : "Describe this." });
+  texts.push(mode === "explain" ? "Explain this." : "Describe this.");
 }
 
 const effort = EFFORT[mode];
 
 console.log(`Image:  ${imagePath} (${(fs.statSync(imagePath).size / 1024).toFixed(0)} KB)`);
 console.log(`Mode:   ${mode}${question ? `: "${question}"` : ""}`);
-console.log(`Model:  ${MODEL} (effort: ${effort})\n`);
+console.log(`Model:  ${MODEL} via ${provider}${provider === "anthropic" ? ` (effort: ${effort})` : ""}\n`);
 
-const started = Date.now();
-
-let response;
+let result;
 try {
-  response = await client.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
+  result = await complete({
     system: PROMPTS[mode],
-    thinking: { type: "adaptive" },
-    output_config: { effort },
-    messages: [{ role: "user", content }],
+    image: { data: fs.readFileSync(imagePath), type: mediaType },
+    texts,
+    effort,
   });
 } catch (error) {
-  if (error instanceof Anthropic.AuthenticationError) {
-    console.error("Authentication failed. Check ANTHROPIC_API_KEY.");
-  } else if (error instanceof Anthropic.RateLimitError) {
-    console.error("Rate limited. Wait a moment and retry.");
-  } else if (error instanceof Anthropic.APIError) {
-    console.error(`API error ${error.status}: ${error.message}`);
-  } else {
-    console.error("Request failed:", error.message);
-  }
+  console.error(explainFailure(error));
   process.exit(1);
 }
 
-if (response.stop_reason === "refusal") {
-  console.error("The model declined to answer.");
-  console.error(response.stop_details?.explanation ?? "");
-  process.exit(1);
-}
-
-const answer = response.content
-  .filter((b) => b.type === "text")
-  .map((b) => b.text)
-  .join("\n")
-  .trim();
+const answer = result.text;
 
 console.log("-".repeat(66));
 console.log(answer);
 console.log("-".repeat(66));
 
-const seconds = ((Date.now() - started) / 1000).toFixed(1);
-const { input_tokens, output_tokens } = response.usage;
+const seconds = (result.ms / 1000).toFixed(1);
+const { input_tokens, output_tokens } = result.usage;
 console.log(`${seconds}s, ${input_tokens} in / ${output_tokens} out tokens`);
 
 // saved so a later `followup` has something to scope itself to

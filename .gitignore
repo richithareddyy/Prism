@@ -56,6 +56,8 @@ lib/linux-x64/*
 !scopes.js
 !test-scopes.js
 !test-logs.js
+!model.js
+!test-model.js
 !public/*.js
 !site/*.js
 
