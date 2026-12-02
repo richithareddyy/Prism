@@ -23,7 +23,7 @@ services:
         sync: false
       - key: ZM_RTMS_SECRET_TOKEN
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: CREATEAI_API_KEY
         sync: false
       - key: VISION_MODEL
         sync: false

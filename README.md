@@ -8,11 +8,11 @@ I'm building it for the Next Lab Zoom Fellowship at Arizona State University. Th
 
 ## From screen share to answer
 
-Zoom sends a video stream through RTMS. The server keeps enough H.264 video to produce a complete frame, then uses FFmpeg to turn it into a JPEG when it's needed. The image and your request go to an Anthropic vision model. The answer returns over a WebSocket connection to your panel.
+Zoom sends a video stream through RTMS. The server keeps enough H.264 video to produce a complete frame, then uses FFmpeg to turn it into a JPEG when it's needed. The image and your request go to a Claude vision model, through ASU CreateAI or directly to Anthropic. The answer returns over a WebSocket connection to your panel.
 
 The panel can describe the screen, explain it, or say what changed since your last answer, and it takes questions and follow-ups. By default each participant gets 60 requests and automatic updates per 24 hours in a meeting, and waits 5 seconds between requests.
 
-Built with **Node.js, Express, Zoom’s Apps and RTMS SDKs, the Anthropic SDK, WebSockets, and FFmpeg**, with plain JavaScript in the panel.
+Built with **Node.js, Express, Zoom’s Apps and RTMS SDKs, ASU CreateAI or the Anthropic SDK, WebSockets, and FFmpeg**, with plain JavaScript in the panel.
 
 The server identifies each participant from the encrypted context Zoom sends when it loads the panel, and a reply goes only to the connection that asked. It receives screen sharing, not meeting audio, camera video, chat, or transcripts. Images and questions, plus the earlier answer when a request builds on it, go to the model provider without redaction. With an accessibility mode on, images are also sent as the screen changes. Prism doesn't notify the person presenting.
 
@@ -20,7 +20,7 @@ By default no screen content is kept on disk. Decoding makes a temporary image t
 
 ## Where it stands
 
-The panel loads in real meetings and `startRTMS` succeeds, but Zoom events stopped reaching my server after 29 September 2026. That live-stream issue remains unresolved. The host's off switch has automated tests but hasn't been checked in a live meeting; it appears only when the original host started Prism. `render.yaml` is ready for hosting but hasn't been deployed.
+The panel loads in real meetings and `startRTMS` succeeds, but Zoom events stopped reaching my server after 29 September 2026. That live-stream issue remains unresolved. The host's off switch has automated tests but hasn't been checked in a live meeting; it appears only when the original host started Prism. Hosting on an Azure VM is planned and written up, but hasn't been deployed.
 
 Demos use an opt-in fallback that captures the display of the Mac running the server. Answers to requests say when they came from it; automatic updates don't yet.
 
@@ -28,7 +28,7 @@ Two optional accessibility modes describe screen changes and flag or explain inf
 
 ## Run locally
 
-Requires Node.js 22.9+ on an Apple silicon Mac or x64 Linux, a configured Zoom Marketplace app, and an Anthropic API key. `npm ci` downloads FFmpeg.
+Requires Node.js 22.9+ on an Apple silicon Mac or x64 Linux, a configured Zoom Marketplace app, and an ASU CreateAI token or an Anthropic API key. `npm ci` downloads FFmpeg.
 
 ```bash
 git clone https://github.com/richithareddyy/Prism.git
@@ -40,7 +40,7 @@ cp .env.example .env
 
 Set the Zoom credentials, webhook secret, and API key in `.env`, check that your account can use the model named there, then run `npm start`. The server defaults to port 8080. Zoom needs a stable HTTPS address; [deployment instructions](docs/deploy.md) cover that setup. `/healthz` shows when Zoom last reached the server since it started.
 
-`npm test` checks panel identity and webhook signatures, session isolation, host controls, rate limits, accessibility triggers, retention, what the server logs, and the warning about missing Zoom permissions. It doesn't call the model or measure answer accuracy, and answers can misread a screen.
+`npm test` checks panel identity and webhook signatures, session isolation, host controls, rate limits, accessibility triggers, retention, what the server logs, the warning about missing Zoom permissions, and the CreateAI request format against a local stand-in. It doesn't call a real model or measure answer accuracy, and answers can misread a screen.
 
 [Full guide](GUIDE.md) · [Live meeting checklist](docs/live-test.md) · [Panel protocol](docs/protocol.md) · [Marketplace notes](docs/marketplace.md)
 

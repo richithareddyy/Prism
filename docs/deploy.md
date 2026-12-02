@@ -33,7 +33,7 @@ The repository has a Blueprint, `render.yaml`.
    pick the Prism repository.
 2. Render asks for the secret values. Copy them from your local `.env`:
    `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_SECRET_TOKEN`,
-   `ANTHROPIC_API_KEY` and `VISION_MODEL`. They are stored by Render and never
+   `CREATEAI_API_KEY` and `VISION_MODEL`. They are stored by Render and never
    committed. The testing settings are already fixed at `0`.
 3. Choose a plan that doesn't sleep, and create it.
 4. Note the address, which looks like `https://prism.onrender.com`, and
@@ -49,6 +49,60 @@ Any host that runs a container works the same way, such as DigitalOcean App
 Platform, Railway, Fly.io or Azure: point it at the `Dockerfile`, set the health
 check to `/healthz`, listen on the `PORT` it provides, and add the environment
 variables above.
+
+## Deploying on an Azure virtual machine
+
+This is the plan for the hosted Prism: an Azure for Students VM running the
+container, with Caddy in front for HTTPS. It hasn't been done yet.
+
+1. In the Azure portal, create a virtual machine: Ubuntu Server 24.04 LTS,
+   x64, size **B2ats v2** (covered by the student free hours for the first
+   year), SSH key sign-in, and inbound ports 22, 80 and 443.
+2. Once it exists, open its public IP address. Set the assignment to
+   **Static**, and give it a **DNS name label** such as `prism-zoom`. The
+   address becomes `prism-zoom.REGION.cloudapp.azure.com`; that is `NEW` below.
+   In the network settings, limit port 22 to your own IP address.
+3. Leave auto-shutdown off; the server must answer Zoom at any hour. Under
+   Cost Management, add a budget with an email alert so the credit can't run
+   out unnoticed.
+4. Sign in with `ssh azureuser@NEW` and set it up. The swap file is there
+   because the B2ats v2 has 1 GiB of memory.
+
+```
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+sudo apt update && sudo apt install -y docker.io git
+sudo usermod -aG docker $USER && exit
+```
+
+5. Sign in again, then fetch and build Prism:
+
+```
+git clone https://github.com/richithareddyy/Prism.git && cd Prism
+docker build -t prism .
+```
+
+6. Write the settings to `~/prism.env` with `nano ~/prism.env`, then
+   `chmod 600 ~/prism.env`. It needs `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`,
+   `ZM_RTMS_SECRET_TOKEN`, `CREATEAI_API_KEY`, `VISION_MODEL`, and
+   `ZOOM_LENS_PUBLIC_URL=https://NEW`. Leave out the testing settings; they
+   default to off.
+7. Start Prism and Caddy. Caddy gets a certificate for `NEW` on its own and
+   passes the panel's WebSocket through.
+
+```
+docker network create prism
+docker run -d --name prism --network prism --restart unless-stopped --env-file ~/prism.env prism
+docker run -d --name caddy --network prism --restart unless-stopped -p 80:80 -p 443:443 \
+  -v caddy_data:/data caddy:2 caddy reverse-proxy --from NEW --to prism:8080
+```
+
+8. Check `curl -s https://NEW/healthz` from your laptop, and read the log with
+   `docker logs prism`.
+
+To update after a push: `git pull`, `docker build -t prism .`,
+`docker rm -f prism`, and the same `docker run` line for Prism.
 
 ## Pointing Zoom at it
 
