@@ -43,7 +43,7 @@ npm ci
 cp .env.example .env
 ```
 
-Set `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_SECRET_TOKEN`, `VISION_MODEL`, and either `CREATEAI_API_KEY` or `ANTHROPIC_API_KEY`. With a CreateAI token, `VISION_MODEL` is a CreateAI name such as `aws/claude4_sonnet`. The selected model must be available to your account; the example model name is configuration, not an availability check.
+Set `ZM_RTMS_CLIENT`, `ZM_RTMS_SECRET`, `ZM_RTMS_SECRET_TOKEN`, `VISION_MODEL`, and either `CREATEAI_API_KEY` or `ANTHROPIC_API_KEY`. With a CreateAI token, `VISION_MODEL` is a CreateAI name such as `aws/claude5_5_sonnet`. The selected model must be available to your account; the example model name is configuration, not an availability check.
 
 ```bash
 npm start

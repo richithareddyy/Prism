@@ -10,7 +10,7 @@ const PORT = 8098;
 
 process.env.CREATEAI_API_KEY = KEY;
 process.env.CREATEAI_BASE_URL = `http://127.0.0.1:${PORT}/v1/`;
-process.env.VISION_MODEL = "aws/claude4_sonnet";
+process.env.VISION_MODEL = "aws/claude5_5_sonnet";
 
 const { complete, explainFailure, provider } = await import("./model.js");
 
@@ -54,7 +54,7 @@ const sent = seen.at(-1);
 
 check("posts to /v1/chat/completions", sent.method === "POST" && sent.url === "/v1/chat/completions", sent.url);
 check("sends the key as a bearer token", sent.headers.authorization === `Bearer ${KEY}`);
-check("names the configured model", sent.body.model === "aws/claude4_sonnet");
+check("names the configured model", sent.body.model === "aws/claude5_5_sonnet");
 check("sends the system prompt first", sent.body.messages[0].role === "system" && sent.body.messages[0].content === "SYSTEM PROMPT");
 
 const parts = sent.body.messages[1].content;
