@@ -18,10 +18,16 @@ address differs; below it is `ADDRESS`.
    when it is saved (press **Validate** first if the form has the button).
    The server log shows `VALIDATION passed`, and `/healthz` now has a time under
    `lastValidation`. On a laptop, do this each time before testing: Zoom may
-   have switched events off while it slept.
-4. **The Start button is allowed.** Under Surface, In-client App Features,
+   have switched events off while it slept. If the address is unchanged,
+   Zoom may not check it again on save, and that's fine.
+4. **The event permissions are required.** Under Scopes, the Optional box
+   must be unticked for `rtms:read:rtms_started` and `rtms:read:rtms_stopped`.
+   When they were optional, Zoom left them out of the grant and sent no events.
+   After changing scopes, remove the app and add it again; `zoom-auth.js`,
+   run with the code from that redirect, warns if either is still missing.
+5. **The Start button is allowed.** Under Surface, In-client App Features,
    Zoom App SDK is on and `startRTMS` is in its APIs.
-5. **Two Zoom accounts**, one to host, one to join, both on desktop client
+6. **Two Zoom accounts**, one to host, one to join, both on desktop client
    6.5.5 or later. The second can be on another computer or a phone with the
    Zoom app.
 

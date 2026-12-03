@@ -20,7 +20,7 @@ By default no screen content is kept on disk. Decoding makes a temporary image t
 
 ## Where it stands
 
-The panel loads in real meetings and `startRTMS` succeeds, but Zoom events stopped reaching my server after 29 September 2026. That live-stream issue remains unresolved. The host's off switch has automated tests but hasn't been checked in a live meeting; it appears only when the original host started Prism. Hosting on an Azure VM is planned and written up, but hasn't been deployed.
+On 2 December 2026 a real meeting ran end to end from a laptop behind ngrok: Zoom sent the start event, the server joined the screen-share stream, and Describe answered in about 4 seconds through ASU CreateAI. Events had stopped after 29 September because the RTMS Started and Stopped scopes were marked optional, so Zoom left them out when the app was added. The host's off switch has automated tests but hasn't been checked in a live meeting; it appears only when the original host started Prism. Prism isn't hosted yet: Azure for Students wouldn't allow a small enough server, so the host is still being chosen.
 
 Demos use an opt-in fallback that captures the display of the Mac running the server. Answers to requests say when they came from it; automatic updates don't yet.
 
