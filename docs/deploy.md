@@ -52,8 +52,10 @@ variables above.
 
 ## Deploying on an Azure virtual machine
 
-This is the plan for the hosted Prism: an Azure for Students VM running the
-container, with Caddy in front for HTTPS. It hasn't been done yet.
+A small VM running the container, with Caddy in front for HTTPS. It needs a
+subscription that allows a B-series size; in December 2026 Azure for Students
+didn't, with only five regions allowed and a quota of zero, so this hasn't been
+done.
 
 1. In the Azure portal, create a virtual machine: Ubuntu Server 24.04 LTS,
    x64, size **B2ats v2** (covered by the student free hours for the first
